@@ -1,18 +1,62 @@
 name: Build Image
 
+# Builds land in GHCR on their own: a push to main, a manual dispatch, or the
+# weekly schedule. The schedule resolves every release-tracked app to its
+# latest upstream v16 tag at build time, so new Frappe releases turn into a
+# fresh image without anyone editing a pin.
+#
+# Redeploying to Coolify is deliberately NOT automated — pulling and starting
+# a new image is a human decision.
 on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * 1"
 
 jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      base_tag: ${{ steps.v.outputs.base_tag }}
+      hrms_tag: ${{ steps.v.outputs.hrms_tag }}
+      crm_tag: ${{ steps.v.outputs.crm_tag }}
+      helpdesk_tag: ${{ steps.v.outputs.helpdesk_tag }}
+    steps:
+      - id: v
+        shell: bash
+        run: |
+          latest_tag() {
+            # Highest v16.x.y tag in a repo, without the refs/tags/ prefix.
+            git ls-remote --tags "https://github.com/$1" \
+              | grep -oE 'refs/tags/v16\.[0-9]+\.[0-9]+$' \
+              | sed 's#refs/tags/##' \
+              | sort -t. -k2,2n -k3,3n \
+              | tail -1
+          }
+          echo "base_tag=$(latest_tag frappe/erpnext)" >> "$GITHUB_OUTPUT"
+          echo "hrms_tag=$(latest_tag frappe/hrms)" >> "$GITHUB_OUTPUT"
+          echo "crm_tag=$(latest_tag frappe/crm)" >> "$GITHUB_OUTPUT"
+          echo "helpdesk_tag=$(latest_tag frappe/helpdesk)" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: resolve
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v4
+
+      - name: Resolved versions
+        run: |
+          echo "frappe/erpnext base : ${{ needs.resolve.outputs.base_tag }}"
+          echo "hrms                : ${{ needs.resolve.outputs.hrms_tag }}"
+          echo "crm                 : ${{ needs.resolve.outputs.crm_tag }}"
+          echo "helpdesk            : ${{ needs.resolve.outputs.helpdesk_tag }}"
+          echo "telephony           : develop (branch tip)"
+          echo "white_label         : main (branch tip)"
+          echo "agency_core         : main (branch tip)"
 
       - uses: docker/setup-buildx-action@v3
 
@@ -22,10 +66,23 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Image date tag
+        id: date
+        shell: bash
+        run: echo "tag=v16-$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+
       - uses: docker/build-push-action@v6
         with:
           context: .
           push: true
+          build-args: |
+            BASE_TAG=${{ needs.resolve.outputs.base_tag }}
+            HRMS_TAG=${{ needs.resolve.outputs.hrms_tag }}
+            CRM_TAG=${{ needs.resolve.outputs.crm_tag }}
+            HELPDESK_TAG=${{ needs.resolve.outputs.helpdesk_tag }}
           tags: |
             ghcr.io/ramananbuilds/bizsmith:v16
             ghcr.io/ramananbuilds/bizsmith:latest
+            ghcr.io/ramananbuilds/bizsmith:${{ steps.date.outputs.tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

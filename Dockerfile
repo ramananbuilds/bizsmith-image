@@ -1,14 +1,27 @@
 # Bizsmith base image.
 #
-# Thin layer over the official Frappe/ERPNext v16 image (frappe/erpnext:v16 on
-# Docker Hub, currently frappe 16.56.0 + erpnext 16.55.0). Adds only the apps
-# upstream does not ship.
+# Thin layer over the official Frappe/ERPNext v16 image. Adds only the apps
+# upstream does not ship. agency_core holds the app-tile branding and the
+# idempotent post_model_sync patch that re-asserts the module declutter after
+# every migrate — without it there is no Bizsmith.
 #
-# agency_core is the reason this layer exists: it holds the Bizsmith app-tile
-# branding (extend_bootinfo) and the idempotent post_model_sync patch that
-# re-asserts the module declutter after every migrate. Without it there is no
-# Bizsmith.
-FROM frappe/erpnext:v16
+# Every app ref is a build-arg. CI resolves the latest upstream tag for each
+# release-tracked app at build time (see .github/workflows/build.yml), so a
+# scheduled run picks up new upstream versions without a manual edit. The
+# defaults below are the tags as of 2026-12-10; they only matter for a local
+# `docker build` with no args.
+#
+# telephony, white_label and agency_core track a branch tip rather than a
+# release tag, so they float by construction.
+ARG BASE_TAG=v16.63.0
+FROM frappe/erpnext:${BASE_TAG}
+
+ARG HRMS_TAG=v16.60.3
+ARG CRM_TAG=v16.8.0
+ARG HELPDESK_TAG=v16.3.0
+ARG TELEPHONY_REF=develop
+ARG WHITE_LABEL_REF=main
+ARG AGENCY_CORE_REF=main
 
 USER frappe
 WORKDIR /home/frappe/frappe-bench
@@ -18,12 +31,12 @@ WORKDIR /home/frappe/frappe-bench
 # configurator overwrites it, so this only has to satisfy the bundler.
 RUN printf '%s' '{"socketio_port": 9000}' > sites/common_site_config.json
 
-RUN bench get-app --branch v16.53.1 https://github.com/frappe/hrms \
- && bench get-app --branch v1.92.0  https://github.com/frappe/crm \
- && bench get-app --branch v16.1.0  https://github.com/frappe/helpdesk \
- && bench get-app --branch develop  https://github.com/frappe/telephony \
- && bench get-app --branch main     https://github.com/whoisshahab/Frappe-White-Label \
- && bench get-app --branch main     https://github.com/ramananbuilds/agency_core \
+RUN bench get-app --branch ${HRMS_TAG} https://github.com/frappe/hrms \
+ && bench get-app --branch ${CRM_TAG} https://github.com/frappe/crm \
+ && bench get-app --branch ${HELPDESK_TAG} https://github.com/frappe/helpdesk \
+ && bench get-app --branch ${TELEPHONY_REF} https://github.com/frappe/telephony \
+ && bench get-app --branch ${WHITE_LABEL_REF} https://github.com/whoisshahab/Frappe-White-Label \
+ && bench get-app --branch ${AGENCY_CORE_REF} https://github.com/ramananbuilds/agency_core \
  && bench build \
  && cp -a sites/assets/. assets/ \
  && rm -rf sites/assets
