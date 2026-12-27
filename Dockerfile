@@ -23,6 +23,8 @@ ARG TELEPHONY_REF=develop
 ARG WHITE_LABEL_REF=main
 ARG AGENCY_CORE_REF=main
 
+ARG CACHEBUST=2
+
 USER frappe
 WORKDIR /home/frappe/frappe-bench
 
