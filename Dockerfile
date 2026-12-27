@@ -35,7 +35,7 @@ RUN bench get-app --branch ${HRMS_TAG} https://github.com/frappe/hrms \
  && bench get-app --branch ${CRM_TAG} https://github.com/frappe/crm \
  && bench get-app --branch ${HELPDESK_TAG} https://github.com/frappe/helpdesk \
  && bench get-app --branch ${TELEPHONY_REF} https://github.com/frappe/telephony \
- && bench get-app --branch ${WHITE_LABEL_REF} https://github.com/whoisshahab/Frappe-White-Label \
+ && bench get-app --branch ${WHITE_LABEL_REF} https://github.com/ramananbuilds/Frappe-White-Label \
  && bench get-app --branch ${AGENCY_CORE_REF} https://github.com/ramananbuilds/agency_core \
  && bench build \
  && cp -a sites/assets/. assets/ \
