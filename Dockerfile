@@ -15,18 +15,19 @@
 # release-tracked app at build time (see .github/workflows/build.yml). The
 # defaults below are the tags as of 2026-12-10; they only matter for a local
 # `docker build` with no args.
-ARG BASE_TAG=v16.63.0
+ARG BASE_TAG=v16.64.1
 FROM frappe/erpnext:${BASE_TAG}
+ARG BASE_TAG
 
-ARG HRMS_TAG=v16.60.3
-ARG CRM_TAG=v16.8.0
-ARG HELPDESK_TAG=v16.3.0
+ARG HRMS_TAG=v16.62.0
+ARG CRM_TAG=v16.10.0
+ARG HELPDESK_TAG=v16.4.0
 ARG TELEPHONY_REF=develop
 ARG WHITE_LABEL_REF=main
 ARG AGENCY_CORE_REF=main
 ARG INCLUDE_AGENCY_CORE=true
 
-ARG CACHEBUST=4
+ARG CACHEBUST=5
 
 USER frappe
 WORKDIR /home/frappe/frappe-bench
@@ -48,6 +49,8 @@ RUN echo "CACHEBUST=${CACHEBUST}" && bench get-app --branch ${HRMS_TAG} https://
     fi \
  && { \
       echo "base_tag=${BASE_TAG}"; \
+      echo "frappe=$(./env/bin/python -c 'import frappe; print(frappe.__version__)' 2>/dev/null || echo unknown)"; \
+      echo "erpnext=$(./env/bin/python -c 'import erpnext; print(erpnext.__version__)' 2>/dev/null || echo unknown)"; \
       echo "hrms=$(git -C apps/hrms rev-parse HEAD 2>/dev/null || echo unknown)"; \
       echo "crm=$(git -C apps/crm rev-parse HEAD 2>/dev/null || echo unknown)"; \
       echo "helpdesk=$(git -C apps/helpdesk rev-parse HEAD 2>/dev/null || echo unknown)"; \
