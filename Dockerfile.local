@@ -1,0 +1,54 @@
+# Local / review BizSmith image build.
+#
+# Builds using the LOCAL edited Frappe-White-Label working tree instead of
+# fetching an unpushed GitHub branch tip. Never used by the production CI
+# workflow (.github/workflows/build.yml).
+#
+# Expected build context (assembled by scripts/build-local.ps1):
+#   <context>/white_label_src/   -> copy of local Frappe-White-Label repo
+ARG BASE_TAG=v16.63.0
+FROM frappe/erpnext:${BASE_TAG}
+
+ARG HRMS_TAG=v16.60.3
+ARG CRM_TAG=v16.8.0
+ARG HELPDESK_TAG=v16.3.0
+ARG TELEPHONY_REF=develop
+ARG AGENCY_CORE_REF=main
+ARG INCLUDE_AGENCY_CORE=true
+
+USER frappe
+WORKDIR /home/frappe/frappe-bench
+
+RUN printf '%s' '{"socketio_port": 9000}' > sites/common_site_config.json
+
+# Fetch upstream apps.
+RUN bench get-app --branch ${HRMS_TAG} https://github.com/frappe/hrms \
+ && bench get-app --branch ${CRM_TAG} https://github.com/frappe/crm \
+ && bench get-app --branch ${HELPDESK_TAG} https://github.com/frappe/helpdesk \
+ && bench get-app --branch ${TELEPHONY_REF} https://github.com/frappe/telephony \
+ && if [ "${INCLUDE_AGENCY_CORE}" = "true" ]; then \
+      bench get-app --branch ${AGENCY_CORE_REF} https://github.com/ramananbuilds/agency_core; \
+    else \
+      echo "Skipping agency_core (INCLUDE_AGENCY_CORE=${INCLUDE_AGENCY_CORE})"; \
+    fi
+
+# Copy local edited white_label source and register it in the bench virtualenv/apps.txt.
+COPY --chown=frappe:frappe white_label_src/ /home/frappe/frappe-bench/apps/white_label/
+RUN ./env/bin/pip install --no-cache-dir -e /home/frappe/frappe-bench/apps/white_label \
+ && grep -qxF "white_label" sites/apps.txt || echo "white_label" >> sites/apps.txt \
+ && { \
+      echo "base_tag=${BASE_TAG}"; \
+      echo "hrms=$(git -C apps/hrms rev-parse HEAD 2>/dev/null || echo unknown)"; \
+      echo "crm=$(git -C apps/crm rev-parse HEAD 2>/dev/null || echo unknown)"; \
+      echo "helpdesk=$(git -C apps/helpdesk rev-parse HEAD 2>/dev/null || echo unknown)"; \
+      echo "telephony=$(git -C apps/telephony rev-parse HEAD 2>/dev/null || echo unknown)"; \
+      echo "white_label=local:$(git -C apps/white_label rev-parse HEAD 2>/dev/null || echo working-tree)"; \
+      if [ -d apps/agency_core ]; then \
+        echo "agency_core=$(git -C apps/agency_core rev-parse HEAD 2>/dev/null || echo unknown)"; \
+      else \
+        echo "agency_core=omitted"; \
+      fi; \
+    } > /home/frappe/frappe-bench/BUILD_VERSIONS.txt \
+ && bench build \
+ && cp -a sites/assets/. assets/ \
+ && rm -rf sites/assets
