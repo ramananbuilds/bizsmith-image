@@ -23,7 +23,7 @@ ARG TELEPHONY_REF=develop
 ARG WHITE_LABEL_REF=main
 ARG AGENCY_CORE_REF=main
 
-ARG CACHEBUST=2
+ARG CACHEBUST=3
 
 USER frappe
 WORKDIR /home/frappe/frappe-bench
@@ -33,7 +33,7 @@ WORKDIR /home/frappe/frappe-bench
 # configurator overwrites it, so this only has to satisfy the bundler.
 RUN printf '%s' '{"socketio_port": 9000}' > sites/common_site_config.json
 
-RUN bench get-app --branch ${HRMS_TAG} https://github.com/frappe/hrms \
+RUN echo "CACHEBUST=${CACHEBUST}" && bench get-app --branch ${HRMS_TAG} https://github.com/frappe/hrms \
  && bench get-app --branch ${CRM_TAG} https://github.com/frappe/crm \
  && bench get-app --branch ${HELPDESK_TAG} https://github.com/frappe/helpdesk \
  && bench get-app --branch ${TELEPHONY_REF} https://github.com/frappe/telephony \
