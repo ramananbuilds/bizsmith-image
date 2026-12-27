@@ -22,6 +22,8 @@ jobs:
       hrms_tag: ${{ steps.v.outputs.hrms_tag }}
       crm_tag: ${{ steps.v.outputs.crm_tag }}
       helpdesk_tag: ${{ steps.v.outputs.helpdesk_tag }}
+      white_label_sha: ${{ steps.v.outputs.white_label_sha }}
+      agency_core_sha: ${{ steps.v.outputs.agency_core_sha }}
     steps:
       - id: v
         shell: bash
@@ -38,6 +40,8 @@ jobs:
           echo "hrms_tag=$(latest_tag frappe/hrms)" >> "$GITHUB_OUTPUT"
           echo "crm_tag=$(latest_tag frappe/crm)" >> "$GITHUB_OUTPUT"
           echo "helpdesk_tag=$(latest_tag frappe/helpdesk)" >> "$GITHUB_OUTPUT"
+          echo "white_label_sha=$(git ls-remote https://github.com/ramananbuilds/Frappe-White-Label refs/heads/main | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+          echo "agency_core_sha=$(git ls-remote https://github.com/ramananbuilds/agency_core refs/heads/main | awk '{print $1}')" >> "$GITHUB_OUTPUT"
 
   build:
     needs: resolve
@@ -55,8 +59,9 @@ jobs:
           echo "crm                 : ${{ needs.resolve.outputs.crm_tag }}"
           echo "helpdesk            : ${{ needs.resolve.outputs.helpdesk_tag }}"
           echo "telephony           : develop (branch tip)"
-          echo "white_label         : main (branch tip)"
-          echo "agency_core         : main (branch tip)"
+          echo "white_label         : main @ ${{ needs.resolve.outputs.white_label_sha }}"
+          echo "agency_core         : main @ ${{ needs.resolve.outputs.agency_core_sha }}"
+          echo "INCLUDE_AGENCY_CORE : true"
 
       - uses: docker/setup-buildx-action@v3
 
@@ -80,6 +85,8 @@ jobs:
             HRMS_TAG=${{ needs.resolve.outputs.hrms_tag }}
             CRM_TAG=${{ needs.resolve.outputs.crm_tag }}
             HELPDESK_TAG=${{ needs.resolve.outputs.helpdesk_tag }}
+            INCLUDE_AGENCY_CORE=true
+            CACHEBUST=${{ needs.resolve.outputs.white_label_sha }}-${{ needs.resolve.outputs.agency_core_sha }}
           tags: |
             ghcr.io/ramananbuilds/bizsmith:v16
             ghcr.io/ramananbuilds/bizsmith:latest
