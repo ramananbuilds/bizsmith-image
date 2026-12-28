@@ -15,11 +15,11 @@ on:
       include_agency_core:
         description: "Include legacy agency_core app"
         required: false
-        default: "true"
+        default: "false"
         type: choice
         options:
-          - "true"
           - "false"
+          - "true"
       image_tag:
         description: "Override tag (e.g. v16-no-agency). Leave blank for v16/latest/date tags."
         required: false
@@ -75,7 +75,7 @@ jobs:
           echo "telephony           : develop (branch tip)"
           echo "white_label         : main @ ${{ needs.resolve.outputs.white_label_sha }}"
           echo "agency_core         : main @ ${{ needs.resolve.outputs.agency_core_sha }}"
-          echo "INCLUDE_AGENCY_CORE : ${{ inputs.include_agency_core || 'true' }}"
+          echo "INCLUDE_AGENCY_CORE : ${{ inputs.include_agency_core || 'false' }}"
 
       - uses: docker/setup-buildx-action@v3
 
@@ -113,8 +113,8 @@ jobs:
             HRMS_TAG=${{ needs.resolve.outputs.hrms_tag }}
             CRM_TAG=${{ needs.resolve.outputs.crm_tag }}
             HELPDESK_TAG=${{ needs.resolve.outputs.helpdesk_tag }}
-            INCLUDE_AGENCY_CORE=${{ inputs.include_agency_core || 'true' }}
-            CACHEBUST=${{ needs.resolve.outputs.white_label_sha }}-${{ needs.resolve.outputs.agency_core_sha }}-${{ inputs.include_agency_core || 'true' }}
+            INCLUDE_AGENCY_CORE=${{ inputs.include_agency_core || 'false' }}
+            CACHEBUST=${{ needs.resolve.outputs.white_label_sha }}-${{ needs.resolve.outputs.agency_core_sha }}-${{ inputs.include_agency_core || 'false' }}
           tags: ${{ steps.tags.outputs.list }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
